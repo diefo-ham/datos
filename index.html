@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuánto cuesta aplicar</title>
+<meta name="claude:search" content="Comparador en español del costo de aplicar a Harvard, Columbia, Yale, NYU y Rice. Cada universidad se activa o desactiva con un botón y el total en dólares se recalcula, con una gráfica de barras apiladas por cuota, reporte del SAT y Duolingo, una tarjeta por universidad y una nota sobre los gastos de febrero. Diseño limpio y neutro con acentos azules.">
+<style>
+/* Layout idea: same as the original widget. Chips, two number tiles, one stacked bar chart, one card per school, a notes box. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#191919);--tile:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.07));--card:light-dark(#ffffff,#1f1f1f);--line:light-dark(rgba(0,0,0,.12),rgba(255,255,255,.14));--hair:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.08));--text:light-dark(#1a1a1a,#efefef);--text2:light-dark(#666666,#9c9c9c);--acc-bg:light-dark(#e5effb,#1a2531);--acc-text:light-dark(#1757ac,#6aabf1);--acc-line:light-dark(#bad6f5,#1d3958);--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.4}
+p{margin:0}
+.wrap{max-width:880px;margin:0 auto;padding:20px 16px 32px}
+:focus-visible{outline:2px solid var(--acc-text);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+h1{font-size:18.75px;font-weight:500;line-height:1.25;margin:0 0 2px}
+.hint{font-size:13px;color:var(--text2);margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chip{display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text2);font:inherit;cursor:pointer}
+.chip svg{width:16px;height:16px;flex:none}
+.chip[aria-pressed="true"]{background:var(--acc-bg);color:var(--acc-text);border-color:var(--acc-line)}
+.chip .amt{font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--tile);border-radius:8px;padding:16px}
+.tile p:first-child{font-size:13px;color:var(--text2)}
+.tile .v{font-size:24px;font-weight:500;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:8px;font-size:12px;color:var(--text2)}
+.legend span{display:flex;align-items:center;gap:4px}
+.legend i{width:10px;height:10px;border-radius:2px;display:block}
+.plot{position:relative;width:100%;height:320px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:16px}
+.card{background:var(--card);border:.5px solid var(--hair);border-radius:12px;padding:16px 20px}
+.card h2{font-size:15px;font-weight:500;margin:0 0 8px}
+.card .r{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:6px}
+.card .r span:first-child{color:var(--text2)}
+.card .r span:last-child{font-variant-numeric:tabular-nums}
+.card .r.sum{border-top:.5px solid var(--line);padding-top:8px;margin:8px 0 0;font-weight:500}
+.card .r.sum span:first-child{color:var(--text)}
+.empty{font-size:13px;color:var(--text2)}
+.notes{background:var(--tile);border-radius:8px;padding:16px;margin-top:16px;font-size:13px;line-height:1.6;color:var(--text2);display:flex;flex-direction:column;gap:4px}
+.notes b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+@media (max-width:420px){.tile .v{font-size:21px}.tile{padding:12px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Cuánto cuesta aplicar</h1>
+  <p class="hint">Toca una universidad para incluirla o quitarla</p>
+  <div class="chips" id="chips"></div>
+
+  <div class="tiles">
+    <div class="tile"><p>Total ahora (USD)</p><p class="v" id="tot">$0</p></div>
+    <div class="tile"><p>Universidades elegidas</p><p class="v" id="cnt">0</p></div>
+  </div>
+
+  <div class="legend">
+    <span><i style="background:#257de0"></i>Cuota de solicitud</span>
+    <span><i style="background:#00b894"></i>Reporte oficial del SAT ($15)</span>
+    <span><i style="background:#f47230"></i>Duolingo (compartido)</span>
+  </div>
+  <div class="plot"><canvas id="c2" role="img" aria-label="Barras apiladas con el costo de cada universidad elegida y el examen Duolingo compartido.">Costos por universidad: cuota de solicitud, reporte SAT y Duolingo.</canvas></div>
+
+  <div class="cards" id="cards"></div>
+  <div class="notes" id="notes"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+/* Montos en USD, revisados el 17 dic 2026. */
+const U = [
+  { k: 'har', n: 'Harvard',  app: 95, sat: 0,  due: '1 ene', det: false },
+  { k: 'col', n: 'Columbia', app: 85, sat: 15, due: '1 ene', det: false },
+  { k: 'yal', n: 'Yale',     app: 80, sat: 0,  due: '2 ene', det: true  },
+  { k: 'nyu', n: 'NYU',      app: 85, sat: 0,  due: '5 ene', det: true  },
+  { k: 'ric', n: 'Rice',     app: 75, sat: 15, due: '4 ene', det: false }
+];
+const DET = 70;
+const CSS_FIRST = 25, CSS_ADD = 16;
+
+const on = { har: true, col: true, yal: true, nyu: true, ric: true };
+const ICON_CHECK = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>';
+const ICON_PLUS = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+const usd = n => '$' + n;
+const el = id => document.getElementById(id);
+
+let ch;
+function init() {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const tx = dark ? '#9c9c9c' : '#666666';
+  const tp = dark ? '#efefef' : '#1a1a1a';
+  const grid = dark ? '#303030' : '#e7e7e7';
+
+  el('chips').innerHTML = U.map(u => '<button type="button" class="chip" id="chip-' + u.k + '" data-k="' + u.k + '" aria-pressed="true"></button>').join('');
+  el('chips').addEventListener('click', e => {
+    const b = e.target.closest('.chip');
+    if (!b) return;
+    on[b.dataset.k] = !on[b.dataset.k];
+    render();
+  });
+
+  if (window.Chart) {
+    ch = new Chart(el('c2'), {
+      type: 'bar',
+      data: { labels: [], datasets: [
+        { label: 'Cuota de solicitud', data: [], backgroundColor: '#257de0', borderRadius: 4, barThickness: 22 },
+        { label: 'Reporte SAT', data: [], backgroundColor: '#00b894', borderRadius: 4, barThickness: 22 },
+        { label: 'Duolingo', data: [], backgroundColor: '#f47230', borderRadius: 4, barThickness: 22 }
+      ] },
+      options: {
+        indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.dataset.label + ': $' + c.parsed.x } } },
+        scales: {
+          x: { stacked: true, min: 0, max: 130, grid: { color: grid }, ticks: { color: tx, callback: v => '$' + v } },
+          y: { stacked: true, grid: { display: false }, ticks: { color: tp } }
+        }
+      },
+      plugins: [{
+        id: 'tot',
+        afterDatasetsDraw(c) {
+          const ctx = c.ctx; ctx.save(); ctx.fillStyle = tp; ctx.font = '500 12px sans-serif'; ctx.textBaseline = 'middle';
+          const n = c.data.labels.length;
+          for (let i = 0; i < n; i++) {
+            let s = 0, last = null;
+            c.data.datasets.forEach((d, j) => { const v = d.data[i] || 0; s += v; if (v > 0) last = c.getDatasetMeta(j).data[i]; });
+            if (last && s > 0) ctx.fillText('$' + s, last.x + 6, last.y);
+          }
+          ctx.restore();
+        }
+      }]
+    });
+  }
+  render();
+}
+
+function render() {
+  const sel = U.filter(u => on[u.k]);
+  const needDet = sel.some(u => u.det);
+
+  if (ch) {
+    const labels = sel.map(u => u.n), a = sel.map(u => u.app), s = sel.map(u => u.sat), d = sel.map(() => 0);
+    if (needDet) { labels.push('Duolingo'); a.push(0); s.push(0); d.push(DET); }
+    ch.data.labels = labels;
+    ch.data.datasets[0].data = a; ch.data.datasets[1].data = s; ch.data.datasets[2].data = d;
+    ch.update();
+  }
+
+  const total = sel.reduce((t, u) => t + u.app + u.sat, 0) + (needDet ? DET : 0);
+  el('tot').textContent = usd(total);
+  el('cnt').textContent = sel.length + ' de 5';
+
+  U.forEach(u => {
+    const b = el('chip-' + u.k), p = on[u.k];
+    b.setAttribute('aria-pressed', String(p));
+    b.innerHTML = (p ? ICON_CHECK : ICON_PLUS) + u.n + ' <span class="amt">' + usd(u.app + u.sat) + '</span>';
+  });
+
+  el('cards').innerHTML = sel.length ? sel.map(u =>
+    '<div class="card"><h2>' + u.n + '</h2>' +
+    '<div class="r"><span>Fecha límite</span><span>' + u.due + '</span></div>' +
+    '<div class="r"><span>Cuota de solicitud</span><span>' + usd(u.app) + '</span></div>' +
+    '<div class="r"><span>Reporte SAT oficial</span><span>' + usd(u.sat) + '</span></div>' +
+    '<div class="r sum"><span>Total</span><span>' + usd(u.app + u.sat) + '</span></div></div>'
+  ).join('') : '<p class="empty">Elige al menos una universidad.</p>';
+
+  const css = sel.length ? CSS_FIRST + CSS_ADD * (sel.length - 1) : 0;
+  const yal = on.yal;
+  el('notes').innerHTML =
+    '<p>' + (needDet
+      ? 'El Duolingo (<b>' + usd(DET) + '</b>) se paga una sola vez y sirve para Yale y NYU; solo se suma si una de las dos está elegida.'
+      : 'Sin Yale ni NYU elegidas, el Duolingo no hace falta.') + '</p>' +
+    '<p>Febrero, aparte del total: ayuda financiera (CSS Profile), <b>' + usd(css) + '</b> con estas universidades (' + usd(CSS_FIRST) + ' la primera, ' + usd(CSS_ADD) + ' cada una adicional).</p>' +
+    '<p>Total con febrero: <b>' + usd(total + css) + '</b>.</p>' +
+    (yal ? '<p>Yale: $80 según su página oficial; confirmar el monto al pagar.</p>' : '');
+}
+const hot = window.claude && window.claude.hot;
+function start(d) {
+  if (d && d.on) Object.keys(on).forEach(k => { if (typeof d.on[k] === 'boolean') on[k] = d.on[k]; });
+  if (hot && hot.snapshot) hot.snapshot(() => ({ on }));
+  init();
+}
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+</script>
+</body>
+</html>
