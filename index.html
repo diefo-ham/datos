@@ -171,8 +171,8 @@ function render() {
     '<p>' + (needDet
       ? 'El Duolingo (<b>' + usd(DET) + '</b>) se paga una sola vez y sirve para Yale y NYU; solo se suma si una de las dos está elegida.'
       : 'Sin Yale ni NYU elegidas, el Duolingo no hace falta.') + '</p>' +
-    '<p>Febrero, aparte del total: ayuda financiera (CSS Profile), <b>' + usd(css) + '</b> con estas universidades (' + usd(CSS_FIRST) + ' la primera, ' + usd(CSS_ADD) + ' cada una adicional).</p>' +
-    '<p>Total con febrero: <b>' + usd(total + css) + '</b>.</p>' +
+    '<p>Ayuda financiera (CSS Profile): el College Board anunció el 18 de diciembre que no cobrará cuotas a los estudiantes cuando reabra (se espera el 15 de enero). Antes habrían sido <b>' + usd(css) + '</b> con estas universidades.</p>' +
+    '<p>Total a pagar: <b>' + usd(total) + '</b>, sin cargos de febrero.</p>' +
     (yal ? '<p>Yale: $80 según su página oficial; confirmar el monto al pagar.</p>' : '');
 }
 const hot = window.claude && window.claude.hot;
